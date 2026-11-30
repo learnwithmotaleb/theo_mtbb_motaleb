@@ -16,7 +16,7 @@ import { Colors } from '@/constants/theme';
 import { getApiErrorMessage } from '@/lib/apiError';
 import { cleaningWindow, formatDayKey } from '@/lib/datetime';
 import { accommodationPhoto, personName } from '@/lib/mappers';
-import { computeSchedulePrice, isSchedulePaid } from '@/lib/pricing';
+import { computeSchedulePrice, isSchedulePaid, PAYABLE_SCHEDULE_STATUSES } from '@/lib/pricing';
 import { useAppDispatch } from '@/redux/hooks';
 import { accommodationApi, useGetAccommodationByIdQuery } from '@/redux/services/accommodationApi';
 import { useGetAccommodationCleanersQuery } from '@/redux/services/assignmentApi';
@@ -154,7 +154,7 @@ export default function PaymentScreen() {
 
     // Backend field: Stripe account exists and payouts are enabled.
     const canPayByCard = cleaner?.canReceivePayments === true;
-    const isAccepted = ['accepted', 'in_progress'].includes(String(schedule?.status ?? ''));
+    const isAccepted = PAYABLE_SCHEDULE_STATUSES.includes(String(schedule?.status ?? ''));
     const isPaid = isSchedulePaid(schedule?.paymentStatus);
     const isHandcashPending = schedule?.paymentStatus === 'handcash_pending';
     const canPay = !isDraft && isAccepted && schedule?.paymentStatus === 'unpaid';
@@ -410,7 +410,9 @@ export default function PaymentScreen() {
                         <Caption3 color={Colors.TEXT_COLOR} style={{ flex: 1 }}>
                             {schedule?.paymentStatus === 'paid_handcash'
                                 ? t('Settled directly with the cleaner.')
-                                : t('The amount is held securely by Stripe and paid to the cleaner once you validate the cleaning.')}
+                                : schedule?.paymentStatus === 'released'
+                                  ? t('Paid to the cleaner.')
+                                  : t('The amount is held securely by Stripe and paid to the cleaner once you validate the cleaning.')}
                         </Caption3>
                     </View>
                 ) : isHandcashPending ? (

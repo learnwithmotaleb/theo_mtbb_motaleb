@@ -18,7 +18,7 @@ import {
 import { showToast } from '@/components/shared/Toast';
 import { getApiErrorMessage } from '@/lib/apiError';
 import { useDeleteTodoItemMutation, useGetHostDashboardQuery } from '@/redux/services/accommodationApi';
-import { useGetHostScheduleSummaryQuery } from '@/redux/services/scheduleApi';
+import { useGetHostScheduleSummaryQuery, useGetHostSchedulesQuery } from '@/redux/services/scheduleApi';
 import { TONE_COLORS, type Tone } from '@/lib/hostTracking';
 import type { TrackingTab } from '@/app/host/home/all_todo_tasks';
 import { AppImage } from '@/components/shared/AppImage';
@@ -116,7 +116,16 @@ export default function HostHomeScreen() {
         pollingInterval: 60_000,
         refetchOnFocus: true,
     });
-    const { refreshing, onRefresh } = useRefresh([refetch, refetchSummary]);
+    // « To pay » tile: counted from the same list the Suivi « À payer » section
+    // shows (view=pay_now). The summary's `toPay` drops a request once its
+    // cleaning date has passed (it moves to `notDone`), although it is still
+    // unpaid and still listed there — so the tile showed 0 next to a job to pay.
+    const { data: payNow, refetch: refetchPayNow } = useGetHostSchedulesQuery(
+        { view: 'pay_now', limit: 1 },
+        { pollingInterval: 60_000, refetchOnFocus: true },
+    );
+    const toPayCount = payNow?.meta?.total ?? summary?.toPay ?? 0;
+    const { refreshing, onRefresh } = useRefresh([refetch, refetchSummary, refetchPayNow]);
     const [deleteTodoItem] = useDeleteTodoItemMutation();
 
     const openTracking = (tab: TrackingTab) =>
@@ -238,7 +247,7 @@ export default function HostHomeScreen() {
                 {summary && (
                     <View style={styles.counters}>
                         <CounterTile value={summary.awaitingResponse} label={t('Awaiting response')} tone="waiting" onPress={() => openTracking('requests')} />
-                        <CounterTile value={summary.toPay} label={t('To pay')} tone="action" onPress={() => openTracking('actions')} />
+                        <CounterTile value={toPayCount} label={t('To pay')} tone="action" onPress={() => openTracking('actions')} />
                         <CounterTile value={summary.proofToValidate} label={t('Proof to validate')} tone="action" onPress={() => openTracking('actions')} />
                         <CounterTile value={summary.today} label={t('Today')} tone="success" onPress={() => openTracking('today')} />
                         <CounterTile value={summary.upcoming} label={t('Upcoming')} tone="success" onPress={() => openTracking('upcoming')} />

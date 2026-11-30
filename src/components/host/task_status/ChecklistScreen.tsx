@@ -17,6 +17,9 @@ export function ChecklistScreen({
     onReject,
     onContactCleaner,
     isBusy,
+    validated,
+    unpaid,
+    onPay,
 }: {
     data: TaskStatusScreenData['completed'];
     /** Releases the escrowed payout to the cleaner. */
@@ -25,6 +28,14 @@ export function ChecklistScreen({
     onReject?: () => void;
     onContactCleaner?: () => void;
     isBusy?: boolean;
+    /**
+     * The host already validated this cleaning: show the proof read-only,
+     * without the validate / invalidate buttons.
+     */
+    validated?: boolean;
+    /** Not paid yet: offer the payment, here and right after validating. */
+    unpaid?: boolean;
+    onPay?: () => void;
 }) {
     const t = useT();
     const [modalVisible, setModalVisible] = useState(false);
@@ -48,6 +59,28 @@ export function ChecklistScreen({
                         {data.date ? t("Cleaning completed on {date}", { date: data.date }) : t("Cleaning completed")}
                     </Caption3>
                 </View>
+
+                {unpaid && (
+                    <View style={styles.unpaidBox}>
+                        <Caption2 color={'#B35A00'}>{t('This cleaning has not been paid yet.')}</Caption2>
+                        <Caption3 color={Colors.TEXT_COLOR}>
+                            {t('Pay by card or confirm that you paid outside the app.')}
+                        </Caption3>
+                        {onPay ? (
+                            <Pressable style={styles.payBtn} onPress={onPay}>
+                                <Caption2 color={'#FFFFFF'}>{t('Pay for the cleaning')}</Caption2>
+                            </Pressable>
+                        ) : null}
+                    </View>
+                )}
+
+                {validated && (
+                    <View style={styles.validatedBox}>
+                        <Caption3 color={Colors.COLOR_ACTIVE}>
+                            {t("You already validated this cleaning.")}
+                        </Caption3>
+                    </View>
+                )}
 
                 {/* Apartment card */}
                 <View style={styles.apartmentCard}>
@@ -76,16 +109,27 @@ export function ChecklistScreen({
                             </View>
                         </View>
                     </View>
-                    {/* Cleaner row */}
-                    <View style={styles.cleanerRow}>
-                        <AppImage source={data.cleanerImage} style={styles.cleanerAvatar} contentFit="cover" />
-                        <View style={{ flex: 1 }}>
-                            <Body4 color={Colors.PRIMARY_TEXT}>{data.cleanerName}</Body4>
-                            <Caption3 color={Colors.TEXT_COLOR}>{t("Assigned Cleaner")}</Caption3>
+                    {/* Cleaner row: name and role get the full width; the
+                        contact button sits on its own line below them. */}
+                    <View style={styles.cleanerBlock}>
+                        <View style={styles.cleanerRow}>
+                            <AppImage source={data.cleanerImage} style={styles.cleanerAvatar} contentFit="cover" />
+                            <View style={styles.cleanerText}>
+                                <Body4 color={Colors.PRIMARY_TEXT} numberOfLines={1}>
+                                    {data.cleanerName}
+                                </Body4>
+                                <Caption3 color={Colors.TEXT_COLOR} numberOfLines={1}>
+                                    {t("Assigned Cleaner")}
+                                </Caption3>
+                            </View>
                         </View>
-                        <Pressable style={styles.contactBtn} onPress={onContactCleaner}>
-                            <Caption3 color={"#4352EF"}>{t("Contact {name}", { name: data.cleanerName })}</Caption3>
-                        </Pressable>
+                        {onContactCleaner ? (
+                            <Pressable style={styles.contactBtn} onPress={onContactCleaner}>
+                                <Caption3 color={"#4352EF"} numberOfLines={1}>
+                                    {t("Contact {name}", { name: data.cleanerName })}
+                                </Caption3>
+                            </Pressable>
+                        ) : null}
                     </View>
                 </View>
 
@@ -112,7 +156,8 @@ export function ChecklistScreen({
                 <Caption3 color={Colors.TEXT_COLOR}>{data.notes}</Caption3>
             </ScrollView>
 
-            {/* Footer buttons */}
+            {/* Footer buttons — only while the proof still awaits the host. */}
+            {!validated && (
             <View style={styles.footer}>
                 <CustomButton
                     title={t("Invalidated")}
@@ -136,11 +181,13 @@ export function ChecklistScreen({
                     height={hp(52)}
                 />
             </View>
+            )}
 
             {/* Modal */}
             <CleaningValidatedModal
                 visible={modalVisible}
                 onClose={() => setModalVisible(false)}
+                onPay={unpaid ? onPay : undefined}
             />
         </>
     );
@@ -168,25 +215,46 @@ const styles = StyleSheet.create({
         gap: hp(8)
     },
     infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: wp(6) },
+    cleanerBlock: {
+        padding: wp(14),
+        gap: hp(12),
+        marginTop: hp(4),
+    },
     cleanerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: wp(10),
-        padding: wp(14),
-        // backgroundColor: Colors.INPUT_BACKGROUND,
-        borderRadius: wp(12),
-        // borderWidth: 1,
-        // borderColor: Colors.BORDER_COLOR,
-        marginVertical: hp(10),
+        gap: wp(12),
     },
-    cleanerAvatar: { width: wp(40), height: wp(40), borderRadius: wp(20) },
+    cleanerText: { flex: 1, minWidth: 0, gap: hp(2) },
+    cleanerAvatar: { width: wp(44), height: wp(44), borderRadius: wp(22) },
     contactBtn: {
-        paddingHorizontal: wp(10),
-        paddingVertical: hp(6),
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: wp(12),
+        paddingVertical: hp(10),
         borderRadius: wp(8),
-        backgroundColor: "#F3F3FE"
-        // borderWidth: 1,
-        // borderColor: Colors.COLOR_ACTIVE,
+        backgroundColor: "#F3F3FE",
+    },
+    unpaidBox: {
+        backgroundColor: '#FF8D281A',
+        borderRadius: wp(10),
+        padding: wp(12),
+        marginBottom: hp(12),
+        gap: hp(6),
+    },
+    payBtn: {
+        marginTop: hp(4),
+        backgroundColor: Colors.PRIMARY_TEXT,
+        borderRadius: wp(8),
+        paddingVertical: hp(10),
+        alignItems: 'center',
+    },
+    validatedBox: {
+        backgroundColor: '#22C55E1A',
+        borderRadius: wp(8),
+        padding: wp(10),
+        marginBottom: hp(12),
+        alignItems: 'center',
     },
     photoGalarry:{
         backgroundColor:Colors.INPUT_BACKGROUND,

@@ -9,6 +9,7 @@ import { useRefresh } from '@/hooks/useRefresh';
 import { useT } from '@/i18n';
 import { getApiErrorMessage } from '@/lib/apiError';
 import { toDateKey } from '@/lib/datetime';
+import { trackingStatusOf } from '@/lib/hostTracking';
 import { ApiTodoEvent, toTodoTask } from '@/lib/mappers';
 import { useDeleteTodoItemMutation, useGetHostDashboardQuery } from '@/redux/services/accommodationApi';
 import { useGetHostAssignmentsQuery } from '@/redux/services/assignmentApi';
@@ -43,6 +44,8 @@ const TABS: { key: TrackingTab; label: string }[] = [
     { key: 'connections', label: 'Cleaners' },
 ];
 
+const OPEN_REQUEST_STATUSES = 'scheduled,accepted,in_progress,proof_submitted,disputed,refused,expired';
+
 const LIVE = { pollingInterval: 60_000, refetchOnFocus: true, refetchOnMountOrArgChange: true } as const;
 
 const dayKey = (s: CleaningSchedule) => toDateKey(s.date);
@@ -60,13 +63,19 @@ export default function TrackingScreen() {
 
     // Only the open tab's lists are loaded.
     const dashboard = useGetHostDashboardQuery({ page: 1, limit: 100 }, { ...LIVE, skip: tab !== 'actions' });
-    const toPay = useGetHostSchedulesQuery({ view: 'pay_now', limit: 50 }, { ...LIVE, skip: tab !== 'actions' });
+    // Always loaded: it also feeds the Actions badge count below.
+    const toPay = useGetHostSchedulesQuery({ view: 'pay_now', limit: 100 }, LIVE);
     const todayQ = useGetHostSchedulesQuery({ when: 'today', limit: 50 }, { ...LIVE, skip: tab !== 'today' });
     const upcomingQ = useGetHostSchedulesQuery(
         { when: 'upcoming', order: 'asc', limit: 50 },
         { ...LIVE, skip: tab !== 'upcoming' },
     );
-    const requestsQ = useGetHostSchedulesQuery({ limit: 50 }, { ...LIVE, skip: tab !== 'requests' });
+    // Open requests only: a validated (completed) or cancelled cleaning is
+    // history — it lives in « Mes ménages passés », not here.
+    const requestsQ = useGetHostSchedulesQuery(
+        { status: OPEN_REQUEST_STATUSES, limit: 50 },
+        { ...LIVE, skip: tab !== 'requests' },
+    );
     const connectionsQ = useGetHostAssignmentsQuery({ limit: 50 }, { ...LIVE, skip: tab !== 'connections' });
 
     const active = {
@@ -76,7 +85,7 @@ export default function TrackingScreen() {
         requests: requestsQ,
         connections: connectionsQ,
     }[tab];
-    const { refreshing, onRefresh } = useRefresh([active.refetch, refetchSummary, ...(tab === 'actions' ? [toPay.refetch] : [])]);
+    const { refreshing, onRefresh } = useRefresh([active.refetch, refetchSummary, toPay.refetch]);
 
     // Actions: the backend's card feed (one card per cleaning / request,
     // following its current status). "In progress" needs nothing from the host.
@@ -145,10 +154,26 @@ export default function TrackingScreen() {
         }
     };
 
+    // Distinct jobs needing the host. An unpaid job can also be « not done »
+    // (date passed) or « proof to validate » (paid after the cleaning): count
+    // it once. Built from the pay_now
+    // list, so it is right whether or not the backend's `toPay` counts
+    // overdue jobs.
+    const actionsCount = (() => {
+        if (!summary) return undefined;
+        if (summary.actions != null) return summary.actions;
+        const base = summary.proofToValidate + summary.problems + summary.notDone;
+        if (!toPay.data) return base + summary.toPay;
+        // Unpaid jobs the summary also counts as « not done » or « proof to
+        // validate »: already in `base`, so not counted a second time.
+        const overlap = toPay.data.data.filter((s) =>
+            ['not_done', 'proof_to_validate'].includes(trackingStatusOf(s)),
+        ).length;
+        return base + toPay.data.meta.total - overlap;
+    })();
+
     const counts: Partial<Record<TrackingTab, number>> = {
-        actions: summary
-            ? summary.toPay + summary.proofToValidate + summary.problems + summary.notDone
-            : undefined,
+        actions: actionsCount,
         today: summary?.today,
         upcoming: summary?.upcoming,
         requests: summary?.awaitingResponse,
@@ -214,7 +239,11 @@ export default function TrackingScreen() {
                     ? upcomingRows.map((s) => <ScheduleTrackCard key={s._id} schedule={s} onPress={openSchedule} />)
                     : empty(t('No upcoming cleaning.'));
             case 'requests': {
-                const rows = requestsQ.data?.data ?? [];
+                // Also filtered here, so the list stays right even if the
+                // server ignores the status filter.
+                const rows = (requestsQ.data?.data ?? []).filter(
+                    (s) => s.status !== 'completed' && s.status !== 'cancelled',
+                );
                 return rows.length
                     ? rows.map((s) => <ScheduleTrackCard key={s._id} schedule={s} onPress={openSchedule} />)
                     : empty(t('You have not sent any cleaning request yet.'));
@@ -265,6 +294,7 @@ export default function TrackingScreen() {
             </ScrollView>
 
             <ScrollView
+                style={styles.list}
                 contentContainerStyle={styles.scroll}
                 showsVerticalScrollIndicator={false}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -277,7 +307,7 @@ export default function TrackingScreen() {
 
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: Colors.APP_BACKGROUND, paddingHorizontal: wp(20) },
-    tabsWrap: { flexGrow: 0, marginBottom: hp(12) },
+    tabsWrap: { flexGrow: 0, flexShrink: 0, marginBottom: hp(12) },
     tabs: { gap: wp(8), paddingVertical: hp(4) },
     tab: {
         flexDirection: 'row',
@@ -302,6 +332,7 @@ const styles = StyleSheet.create({
     },
     badgeSelected: { backgroundColor: Colors.TEXT_WHITE },
     scroll: { paddingBottom: hp(40) },
+    list: { flex: 1 },
     groupTitle: { letterSpacing: 0.6, marginTop: hp(4), marginBottom: hp(10) },
     empty: { marginTop: hp(30), textAlign: 'center' },
     errorBox: {

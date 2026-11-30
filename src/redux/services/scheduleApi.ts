@@ -18,6 +18,12 @@ export interface HostScheduleSummary {
   problems: number;
   notDone: number;
   pendingConnections: number;
+  /**
+   * Distinct jobs needing the host (to pay, proof, problem, not done).
+   * An overdue unpaid job is in both `toPay` and `notDone`, so summing
+   * those fields would count it twice.
+   */
+  actions?: number;
 }
 
 export interface CreateSchedulePayload {

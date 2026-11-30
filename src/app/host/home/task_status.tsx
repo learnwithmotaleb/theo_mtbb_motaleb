@@ -15,7 +15,7 @@ import { TaskStatus } from '@/types/hostTypes';
 import { getApiErrorMessage } from '@/lib/apiError';
 import { resolveAssetUrl } from '@/lib/config';
 import { formatCleaningWindow } from '@/lib/datetime';
-import { isSchedulePaid } from '@/lib/pricing';
+import { isSchedulePaid, scheduleNeedsPayment } from '@/lib/pricing';
 import {
     accommodationLocation,
     accommodationPhoto,
@@ -153,8 +153,15 @@ export default function TaskStatusScreen() {
         }
     };
 
+    // `completed` = the host already validated the proof (only
+    // `proof_submitted` still waits for them), so no buttons are shown again.
+    const isValidated = schedule?.status === 'completed';
     const isAccepted = ['accepted', 'in_progress'].includes(String(schedule?.status ?? ''));
     const needsPayment = isAccepted && schedule?.paymentStatus === 'unpaid';
+    // Proof screens: the job is done (or validated) but still not paid.
+    const proofUnpaid = scheduleNeedsPayment(schedule?.status, schedule?.paymentStatus);
+    const openPayment = () =>
+        router.push({ pathname: '/host/payment/payment_type', params: { scheduleId: taskId } } as any);
 
     const timeSlot = formatCleaningWindow(schedule?.checkInTime, schedule?.checkOutTime);
 
@@ -214,6 +221,9 @@ export default function TaskStatusScreen() {
                         onReject={handleReject}
                         onContactCleaner={contactCleaner}
                         isBusy={isCompleting || isInvalidating}
+                        validated={isValidated}
+                        unpaid={proofUnpaid}
+                        onPay={openPayment}
                     />
                 );
 
@@ -382,6 +392,8 @@ export default function TaskStatusScreen() {
                 title={t(
                     schedule?.status === 'expired'
                         ? 'Demande expirée'
+                        : isValidated
+                            ? 'Ménage validé'
                         : eventStatus === 'left'
                             ? 'Fin de collaboration'
                             : TITLE_MAP[status],

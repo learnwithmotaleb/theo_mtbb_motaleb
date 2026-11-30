@@ -10,9 +10,11 @@ import { hp, wp } from '../../../../utils/responsiveDevice';
 type Props = {
     visible: boolean;
     onClose: () => void;
+    /** Set when the cleaning is still unpaid: the main button opens payment. */
+    onPay?: () => void;
 };
 
-export function CleaningValidatedModal({ visible, onClose }: Props) {
+export function CleaningValidatedModal({ visible, onClose, onPay }: Props) {
     const t = useT();
     const router = useRouter();
 
@@ -34,12 +36,28 @@ export function CleaningValidatedModal({ visible, onClose }: Props) {
                         {t("Cleaning validated!")}
                     </Body4>
                     <Caption3 color={Colors.TEXT_COLOR} align="center" style={styles.desc}>
-                        {t("The mission has been successfully scheduled.")}{'\n'}
-                        {t("You will be notified of the next steps.")}
+                        {onPay
+                            ? t('The cleaning is validated. It has not been paid yet: pay now by card or confirm an off-app payment.')
+                            : t('The cleaning is validated and added to your past cleanings.')}
                     </Caption3>
 
+                    {onPay ? (
+                        <CustomButton
+                            title={t('Pay now')}
+                            onPress={() => {
+                                onClose();
+                                onPay();
+                            }}
+                            width="100%"
+                            backgroundColor={Colors.BRAND_PRIMARY}
+                            color="#fff"
+                            borderRadius={wp(8)}
+                            style={{ marginTop: hp(8) }}
+                            height={hp(52)}
+                        />
+                    ) : null}
                     <CustomButton
-                        title={t("Perfect")}
+                        title={onPay ? t('Later') : t("Perfect")}
                         onPress={() => {
                             onClose();
                             router.replace('/host/(tabs)' as any);

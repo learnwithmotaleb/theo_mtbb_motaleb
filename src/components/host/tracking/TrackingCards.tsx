@@ -1,3 +1,4 @@
+import { isSchedulePaid } from '@/lib/pricing';
 import { CalendarIcon } from '@/assets/icons/cleaner_icon/CalendarIcon';
 import { RightAngleIcon } from '@/assets/icons/common_icon/RightAngleIcon';
 import { AppImage } from '@/components/shared/AppImage';
@@ -34,13 +35,13 @@ export function StatusPill({ label, tone }: { label: string; tone: Tone }) {
 }
 
 /** Sent → Accepted → Paid → Done, filled up to the current step. */
-function ProgressLine({ reached, tone }: { reached: number; tone: Tone }) {
+function ProgressLine({ steps, tone }: { steps: boolean[]; tone: Tone }) {
     const t = useT();
     const active = tone === 'danger' ? TONE_COLORS.danger.fg : Colors.BRAND_PRIMARY;
     return (
         <View style={styles.progress}>
             {PROGRESS_STEPS.map((step, i) => {
-                const done = i < reached;
+                const done = steps[i] ?? false;
                 return (
                     <View key={step} style={styles.progressStep}>
                         <View
@@ -102,7 +103,19 @@ export function ScheduleTrackCard({
                     </View>
                 </View>
             </View>
-            {reached !== null && <ProgressLine reached={reached} tone={meta.tone} />}
+            {reached !== null && (
+                <ProgressLine
+                    // « Payé » follows the real payment: a cleaning can be done
+                    // and validated while still unpaid.
+                    steps={[
+                        true,
+                        reached >= 2 || schedule.status === 'completed',
+                        isSchedulePaid(schedule.paymentStatus),
+                        reached >= 4 || schedule.status === 'completed',
+                    ]}
+                    tone={meta.tone}
+                />
+            )}
         </Pressable>
     );
 }

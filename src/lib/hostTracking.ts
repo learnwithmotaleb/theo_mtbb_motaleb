@@ -30,6 +30,11 @@ export const TRACKING_META: Record<TrackingStatus, { label: string; tone: Tone }
 
 /** The backend badge, or the same rule worked out from the raw fields. */
 export const trackingStatusOf = (schedule: CleaningSchedule): TrackingStatus => {
+  // Validated but never paid: the backend still says `done`, but what the
+  // host has to do is pay it (it is listed under « À payer »).
+  if (schedule.status === 'completed' && schedule.paymentStatus === 'unpaid') {
+    return 'to_pay';
+  }
   if (schedule.trackingStatus && TRACKING_META[schedule.trackingStatus]) {
     return schedule.trackingStatus;
   }

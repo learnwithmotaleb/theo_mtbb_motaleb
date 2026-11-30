@@ -55,6 +55,17 @@ export const formatMoney = (amount?: number | null, currency = 'EUR') => {
   }
 };
 
+/**
+ * Schedule statuses in which the host can pay: from the cleaner's acceptance
+ * until after the cleaning is validated (a job validated unpaid must still
+ * be payable).
+ */
+export const PAYABLE_SCHEDULE_STATUSES = ['accepted', 'in_progress', 'proof_submitted', 'completed'];
+
+/** The host still owes this cleaning and can pay it now. */
+export const scheduleNeedsPayment = (status?: string | null, paymentStatus?: string | null): boolean =>
+  PAYABLE_SCHEDULE_STATUSES.includes(String(status ?? '')) && paymentStatus === 'unpaid';
+
 /** Schedule payment states that count as « Payé » for the host. */
 export const isSchedulePaid = (status?: string | null): boolean =>
   status === 'paid_held' || status === 'released' || status === 'paid_handcash';
