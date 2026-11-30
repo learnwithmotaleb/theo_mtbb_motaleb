@@ -19,7 +19,6 @@ import { CustomButton } from '@/components/shared/CustomButton';
 import SectionTitle from '@/components/shared/SectionTitle';
 import { showToast } from '@/components/shared/Toast';
 import { Caption3, Caption4 } from '@/components/typo/Typography';
-import { IMAGE_COMPONENTS } from '@/constants/image.index';
 import { Colors } from '@/constants/theme';
 import { getApiErrorMessage } from '@/lib/apiError';
 import { accommodationPhoto } from '@/lib/mappers';
@@ -32,7 +31,7 @@ import {
 import { AppImage } from '@/components/shared/AppImage';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { hp, wp } from '../../../../utils/responsiveDevice';
@@ -114,9 +113,12 @@ export default function EditAccommodationScreen() {
     const [timeErrors, setTimeErrors] = useState<{ checkOutTime?: string; checkInTime?: string }>({});
     const askFloor = hasFloorAndElevator(form.type);
 
-    // Fill the form once the accommodation arrives.
-    useEffect(() => {
-        if (!accommodation) return;
+    // Fill the form once per property, when its data first arrives. A later
+    // refetch of the same property (cache refresh) must not wipe what the host
+    // is typing, so it is keyed on the id rather than on every new object.
+    const [filledFor, setFilledFor] = useState<string | null>(null);
+    if (accommodation && filledFor !== accommodation._id) {
+        setFilledFor(accommodation._id);
         setElevator(accommodation.hasElevator ? 'yes' : 'no');
         setForm({
             name: accommodation.name ?? '',
@@ -139,7 +141,7 @@ export default function EditAccommodationScreen() {
             checkOutTime: accommodation.checkOutTime ?? '',
             checkInTime: accommodation.checkInTime ?? '',
         });
-    }, [accommodation]);
+    }
 
     const changeDeparture = (checkOutTime: string) => {
         // Same rule as at creation: an arrival that no longer comes after the
